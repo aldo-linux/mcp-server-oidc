@@ -1,0 +1,17 @@
+{
+  "name": "mcp-server-oidc-monorepo",
+  "private": true,
+  "version": "1.0.0",
+  "workspaces": [
+    "api",
+    "mcp-server",
+    "mcp-client"
+  ],
+  "scripts": {
+    "build": "npm run build -w api && npm run build -w mcp-server && npm run build -w mcp-client",
+    "test": "npm run test -w api && npm run test -w mcp-server"
+  },
+  "devDependencies": {
+    "vitest": "^2.1.8"
+  }
+}
