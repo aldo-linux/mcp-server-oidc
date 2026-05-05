@@ -1,3 +1,4 @@
+import "dotenv/config";
 import express, { Request, Response } from "express";
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
@@ -6,6 +7,7 @@ import {
   ListToolsRequestSchema,
 } from "@modelcontextprotocol/sdk/types.js";
 import { createApiRequest, handleToolCall, tools } from "./serverLogic.js";
+import { createOidcTokenProvider } from "./oidc.js";
 
 const API_BASE_URL = process.env.API_BASE_URL ?? "http://localhost:3001";
 const MCP_PORT = Number(process.env.MCP_PORT ?? 3000);
@@ -13,6 +15,14 @@ const MCP_PATH = process.env.MCP_PATH ?? "/mcp";
 
 const app = express();
 app.use(express.json());
+
+const oidcTokenProvider = createOidcTokenProvider();
+
+if (!oidcTokenProvider.isEnabled()) {
+  console.warn(
+    "OIDC is not configured in mcp-server. Requests will be forwarded without a bearer token."
+  );
+}
 
 const createServer = (): Server => {
   const server = new Server(
@@ -27,7 +37,10 @@ const createServer = (): Server => {
     }
   );
 
-  const apiRequest = createApiRequest(API_BASE_URL);
+  const apiRequest = createApiRequest(
+    API_BASE_URL,
+    oidcTokenProvider.getAccessToken
+  );
 
   server.setRequestHandler(ListToolsRequestSchema, async () => {
     return { tools };
@@ -107,4 +120,10 @@ app.listen(MCP_PORT, () => {
   console.log(
     `MCP HTTP server listening on http://localhost:${MCP_PORT}${MCP_PATH}`
   );
+
+  if (oidcTokenProvider.isEnabled()) {
+    oidcTokenProvider.ensureAuthenticated().catch((error) => {
+      console.error("Initial OIDC authentication failed:", error);
+    });
+  }
 });

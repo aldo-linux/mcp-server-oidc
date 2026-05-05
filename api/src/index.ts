@@ -1,4 +1,6 @@
+import "dotenv/config";
 import express, { Request, Response } from "express";
+import { createOptionalAuthMiddlewareFromEnv } from "./auth";
 
 export interface User {
   id: number;
@@ -11,6 +13,13 @@ export const app = express();
 const port = Number(process.env.PORT ?? 3001);
 
 app.use(express.json());
+
+const auth = createOptionalAuthMiddlewareFromEnv();
+if (!auth.enabled) {
+  console.warn(
+    "OIDC validation is not configured in api. /users endpoints are running without JWT validation."
+  );
+}
 
 const seedUsers = (): User[] => [
   { id: 1, name: "Alice Johnson", email: "alice@example.com", role: "admin" },
@@ -38,6 +47,8 @@ const getNextId = (): number => {
 app.get("/health", (_req: Request, res: Response) => {
   res.json({ status: "ok" });
 });
+
+app.use("/users", auth.middleware);
 
 app.get("/users", (_req: Request, res: Response) => {
   res.json(users);

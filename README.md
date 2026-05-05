@@ -2,8 +2,8 @@
 
 This repository contains three TypeScript workspaces:
 
-- `api`: Express API with in-memory user CRUD
-- `mcp-server`: MCP server exposing user tools backed by the API
+- `api`: Express API with in-memory user CRUD and JWT validation
+- `mcp-server`: MCP server exposing user tools backed by the API and OIDC login
 - `mcp-client`: MCP client that connects to the MCP server over HTTP
 
 ## Structure
@@ -23,6 +23,93 @@ This repository contains three TypeScript workspaces:
 npm install
 ```
 
+## Configure Environment
+
+Create `.env` files from the workspace examples:
+
+```bash
+cp api/.env.example api/.env
+cp mcp-server/.env.example mcp-server/.env
+cp mcp-client/.env.example mcp-client/.env
+```
+
+## Configure Identity Provider
+
+Create OIDC applications in your provider (Auth0, Okta, Entra ID, Keycloak, etc.) with these requirements:
+
+1. **MCP server app (client used for browser login)**
+2. `redirect_uri` set to `http://127.0.0.1:8787/callback` (or your chosen value)
+3. Authorization Code flow with PKCE enabled
+4. Scopes including at least `openid profile email`
+5. Access token audience/resource configured for the API
+
+Then set values in:
+
+- `mcp-server/.env`
+	- `OIDC_ISSUER_URL`
+	- `OIDC_CLIENT_ID`
+	- `OIDC_CLIENT_SECRET` (optional for public PKCE clients)
+	- `OIDC_REDIRECT_URI`
+	- `OIDC_SCOPES`
+	- `OIDC_AUDIENCE`
+- `api/.env`
+	- `OIDC_ISSUER_URL`
+	- `OIDC_AUDIENCE`
+	- `OIDC_JWKS_URI`
+
+The `OIDC_AUDIENCE` in `mcp-server/.env` and `api/.env` should match.
+
+### Auth0 Setup (Recommended Example)
+
+Use this section if Auth0 is your Identity Provider.
+
+1. Create an API in Auth0:
+	- Go to **Auth0 Dashboard -> Applications -> APIs -> Create API**.
+	- Name: `users-api` (or any name).
+	- Identifier: `https://users-api.local` (this value is your audience).
+	- Signing Algorithm: `RS256`.
+
+2. Create an application for the MCP server login flow:
+	- Go to **Applications -> Applications -> Create Application**.
+	- Name: `users-mcp-server`.
+	- Application Type: **Regular Web Application**.
+
+3. Configure the application URLs:
+	- Allowed Callback URLs: `http://127.0.0.1:8787/callback`
+	- Allowed Logout URLs: `http://127.0.0.1:8787/callback`
+	- Allowed Web Origins: `http://127.0.0.1:8787`
+
+4. Configure the environment variables.
+
+For `mcp-server/.env`:
+
+```dotenv
+API_BASE_URL=http://localhost:3001
+MCP_PORT=3000
+MCP_PATH=/mcp
+OIDC_ISSUER_URL=https://YOUR_AUTH0_DOMAIN/
+OIDC_CLIENT_ID=YOUR_AUTH0_APP_CLIENT_ID
+OIDC_CLIENT_SECRET=YOUR_AUTH0_APP_CLIENT_SECRET
+OIDC_REDIRECT_URI=http://127.0.0.1:8787/callback
+OIDC_SCOPES=openid profile email
+OIDC_AUDIENCE=https://users-api.local
+OIDC_CALLBACK_TIMEOUT_MS=180000
+```
+
+For `api/.env`:
+
+```dotenv
+PORT=3001
+OIDC_ISSUER_URL=https://YOUR_AUTH0_DOMAIN/
+OIDC_AUDIENCE=https://users-api.local
+OIDC_JWKS_URI=https://YOUR_AUTH0_DOMAIN/.well-known/jwks.json
+```
+
+5. Notes:
+	- Keep the trailing slash in `OIDC_ISSUER_URL` (for example `https://tenant.us.auth0.com/`).
+	- Use the exact same audience string in both `mcp-server/.env` and `api/.env`.
+	- If you choose a public client in Auth0, leave `OIDC_CLIENT_SECRET` empty.
+
 ## Build
 
 ```bash
@@ -40,6 +127,8 @@ npm run dev:all
 ```
 
 This launches both processes side-by-side in a split terminal UI. Press `q` to quit all processes.
+
+When OIDC values are configured, the MCP server opens your browser for login at startup (or on first protected request). After login, the server forwards a bearer JWT to the API, and the API validates it using JWKS.
 
 ### Manually (separate terminals)
 
@@ -62,6 +151,13 @@ Optional environment variables:
 - `API_BASE_URL` (default: `http://localhost:3001`)
 - `MCP_PORT` (default: `3000`)
 - `MCP_PATH` (default: `/mcp`)
+- `OIDC_ISSUER_URL`
+- `OIDC_CLIENT_ID`
+- `OIDC_CLIENT_SECRET`
+- `OIDC_REDIRECT_URI` (default: `http://127.0.0.1:8787/callback`)
+- `OIDC_SCOPES` (default: `openid profile email`)
+- `OIDC_AUDIENCE`
+- `OIDC_CALLBACK_TIMEOUT_MS` (default: `180000`)
 
 3. In another terminal, run the MCP client:
 
@@ -72,6 +168,16 @@ npm run start -w mcp-client
 Optional client environment variable:
 
 - `MCP_SERVER_URL` (default: `http://localhost:3000/mcp`)
+
+### API JWT Validation
+
+The API validates bearer tokens on all `/users` endpoints when these are set:
+
+- `OIDC_ISSUER_URL`
+- `OIDC_AUDIENCE`
+- `OIDC_JWKS_URI`
+
+If these are not set, the API runs without JWT enforcement and logs a warning.
 
 ## Test
 
