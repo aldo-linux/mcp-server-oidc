@@ -31,6 +31,18 @@ npm run build
 
 ## Run
 
+### All-in-one (recommended)
+
+Start both the API and MCP server together using [mprocs](https://github.com/pvolok/mprocs):
+
+```bash
+npm run dev:all
+```
+
+This launches both processes side-by-side in a split terminal UI. Press `q` to quit all processes.
+
+### Manually (separate terminals)
+
 1. Start the API:
 
 ```bash
