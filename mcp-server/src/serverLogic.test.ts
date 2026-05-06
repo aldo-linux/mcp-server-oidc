@@ -30,11 +30,12 @@ describe("mcp-server tool handlers", () => {
     const apiRequest = createApiRequest("http://localhost:3001");
     const result = await apiRequest("/users");
 
-    expect(fetchMock).toHaveBeenCalledWith("http://localhost:3001/users", {
-      headers: {
-        "Content-Type": "application/json",
-      },
-    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const fetchCall = fetchMock.mock.calls[0];
+    expect(fetchCall[0]).toBe("http://localhost:3001/users");
+    const requestInit = fetchCall[1] as RequestInit;
+    const headers = requestInit.headers as Headers;
+    expect(headers.get("Content-Type")).toBe("application/json");
     expect(result).toEqual([{ id: 1, name: "Alice" }]);
   });
 

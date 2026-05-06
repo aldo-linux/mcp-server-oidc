@@ -61,13 +61,18 @@ export const tools: Tool[] = [
 ];
 
 export const createApiRequest =
-  (apiBaseUrl: string) =>
+  (apiBaseUrl: string, getAccessToken?: () => Promise<string | undefined>) =>
   async (path: string, options?: RequestInit): Promise<unknown> => {
+    const accessToken = getAccessToken ? await getAccessToken() : undefined;
+    const headers = new Headers(options?.headers);
+    headers.set("Content-Type", "application/json");
+    if (accessToken) {
+      headers.set("Authorization", `Bearer ${accessToken}`);
+    }
+
     const response = await fetch(`${apiBaseUrl}${path}`, {
-      headers: {
-        "Content-Type": "application/json",
-      },
       ...options,
+      headers,
     });
 
     const data = await response.json();
