@@ -1,5 +1,5 @@
 procs:
   api:
-    cmd: ["npm", "run", "start", "-w", "api"]
+    cmd: ["npm", "run", "dev", "-w", "api"]
   mcp-server:
-    cmd: ["npm", "run", "start", "-w", "mcp-server"]
+    cmd: ["npm", "run", "dev", "-w", "mcp-server"]

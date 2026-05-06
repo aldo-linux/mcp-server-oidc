@@ -179,6 +179,28 @@ The API validates bearer tokens on all `/users` endpoints when these are set:
 
 If these are not set, the API runs without JWT enforcement and logs a warning.
 
+## Add to Claude
+
+Once the API and MCP server are running, register the server with Claude using the `claude mcp add` command.
+
+### HTTP transport (recommended)
+
+```bash
+claude mcp add --transport http users-mcp-server http://localhost:3000/mcp
+```
+
+This registers the server under the name `users-mcp-server` using the streamable HTTP transport. Replace the URL if you changed `MCP_PORT` or `MCP_PATH`.
+
+### Verify registration
+
+```bash
+claude mcp list
+```
+
+You should see `users-mcp-server` in the list. Claude will now have access to the `list-users`, `create-user`, `update-user`, and `delete-user` tools provided by this server.
+
+> **Note:** The MCP server must be running (and OIDC login completed, if configured) before Claude attempts to use its tools. Start the server with `npm run dev:all` or manually as described in the [Run](#run) section above.
+
 ## Test
 
 Run all implemented tests (API CRUD + MCP handler logic):

@@ -6,8 +6,8 @@ import {
   CallToolRequestSchema,
   ListToolsRequestSchema,
 } from "@modelcontextprotocol/sdk/types.js";
-import { createApiRequest, handleToolCall, tools } from "./serverLogic.js";
-import { createOidcTokenProvider } from "./oidc.js";
+import { createApiRequest, handleToolCall, tools } from "./serverLogic";
+import { createOidcTokenProvider } from "./oidc";
 
 const API_BASE_URL = process.env.API_BASE_URL ?? "http://localhost:3001";
 const MCP_PORT = Number(process.env.MCP_PORT ?? 3000);
