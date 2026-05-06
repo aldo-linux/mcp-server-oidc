@@ -201,6 +201,79 @@ You should see `users-mcp-server` in the list. Claude will now have access to th
 
 > **Note:** The MCP server must be running (and OIDC login completed, if configured) before Claude attempts to use its tools. Start the server with `npm run dev:all` or manually as described in the [Run](#run) section above.
 
+## Architecture: Identity Flow
+
+This section describes how MCP clients invoke the server and how identity is propagated through the system.
+
+### How It Works
+
+1. **MCP Client Request**: Claude (or another MCP client) sends a tool call request to the MCP server over HTTP
+2. **OIDC Authentication**: When the MCP server starts with OIDC configured:
+   - It performs an Authorization Code flow with PKCE
+   - The server opens a browser for user login
+   - After successful login, it receives an access token
+3. **Token Forwarding**: For each API call, the MCP server:
+   - Retrieves the access token from the OIDC token provider
+   - Adds it to the request as a Bearer token in the `Authorization` header
+   - Forwards the tool call to the API
+4. **API Validation**: The API validates the JWT using the configured JWKS endpoint
+   - If valid, the request is processed
+   - If invalid or missing, the request is rejected with 401 Unauthorized
+
+### Sequence Diagram
+
+```mermaid
+sequenceDiagram
+    participant Client as MCP Client<br/>(Claude)
+    participant MCP as MCP Server
+    participant OIDC as Identity Provider<br/>(Auth0, Okta, etc.)
+    participant API as API Server
+    
+    Client->>MCP: POST /mcp<br/>list-users tool call
+    
+    alt OIDC Configured & First Request
+        MCP->>OIDC: 1. Initiate OAuth Code Flow
+        OIDC-->>MCP: Authorization URL
+        MCP->>MCP: 2. Open browser for user login
+        Note over OIDC: User logs in & consents
+        OIDC->>MCP: 3. Callback with auth code
+        MCP->>OIDC: 4. Exchange code for access token<br/>(POST /token)
+        OIDC-->>MCP: access_token + expires_in
+        MCP->>MCP: 5. Cache access token
+    end
+    
+    MCP->>API: GET /users<br/>Authorization: Bearer {access_token}
+    
+    API->>API: Validate JWT using JWKS
+    
+    alt JWT Valid
+        API-->>MCP: 200 OK + users data
+        MCP-->>Client: Tool result with users
+    else JWT Invalid
+        API-->>MCP: 401 Unauthorized
+        MCP-->>Client: Error: Unauthorized
+    end
+```
+
+### Without OIDC
+
+If OIDC is not configured, the MCP server forwards requests to the API without a Bearer token:
+
+```mermaid
+sequenceDiagram
+    participant Client as MCP Client
+    participant MCP as MCP Server
+    participant API as API Server
+    
+    Client->>MCP: Tool call
+    MCP->>API: Forward request (no auth header)
+    API->>API: Process request (no JWT validation)
+    API-->>MCP: Response data
+    MCP-->>Client: Tool result
+```
+
+> **Note:** When OIDC is configured, token refresh is handled automatically. The MCP server caches the access token and requests a new one when it expires.
+
 ## Test
 
 Run all implemented tests (API CRUD + MCP handler logic):
